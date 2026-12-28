@@ -1,6 +1,5 @@
 const express = require('express');
 const router = express.Router();
-const jwt = require('jsonwebtoken');
 const Cart = require('../models/Cart');
 const Product = require('../models/product');
 
@@ -26,15 +25,17 @@ router.post('/add', async (req, res) => {
         
         // 현재 상품 수가 6개 이하인 경우에만 상품 추가
         if (currentItemCount < 6) {
-            const { productId, productName, productImageURL, quantity, price } = req.body;
-
-            // 상품 정보를 바탕으로 장바구니 아이템 생성
+            const { productId, quantity } = req.body;
+            if (typeof productId !== 'string' || !Number.isInteger(quantity) || quantity < 1 || quantity > 10) {
+                return res.sendStatus(400);
+            }
+            const product = await Product.findOne({ productId });
+            if (!product) return res.sendStatus(404);
             const newCartItem = new Cart({
-                productId,
-                productName,
-                productImageURL,
-                quantity,
-                price
+                productId, quantity,
+                productName: product.productName,
+                productImageURL: product.productImageURL,
+                price: product.salesPrice
             });
 
             // MongoDB에 저장
@@ -57,7 +58,22 @@ router.post('/add', async (req, res) => {
 router.get('/shoppingbasket', async (req, res) => {
     try {
         // 장바구니에 있는 모든 상품 조회
-        const cartItems = await Cart.find();
+        const cartItems = await Cart.find().lean();
+        // Older carts only stored the name and image. Match only unambiguous products.
+        const products = await Product.find({ $or: [
+            { productId: { $in: cartItems.map(i => i.productId).filter(Boolean) } },
+            { productName: { $in: cartItems.filter(i => !i.productId).map(i => i.productName) } }
+        ] }).lean();
+        for (const item of cartItems) {
+            const matches = products.filter(p => item.productId ? p.productId === item.productId :
+                p.productName === item.productName && p.productImageURL === item.productImageURL);
+            if (matches.length === 1) {
+                item.productId = matches[0].productId;
+                item.price = matches[0].salesPrice;
+                item.productName = matches[0].productName;
+                item.productImageURL = matches[0].productImageURL;
+            }
+        }
         
         // 응답으로 장바구니 목록 전송
         res.status(200).json({ cartItems });

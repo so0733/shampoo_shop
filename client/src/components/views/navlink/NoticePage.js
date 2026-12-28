@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import styled from 'styled-components';
-import axios from 'axios';
+import api from '../../../api';
 import { Link } from 'react-router-dom';
 
 import Header from '../../common/Header';
@@ -95,7 +95,7 @@ const NoticePage = () => {
   useEffect(() => {
     const fetchNotices = async () => {
       try {
-        const response = await axios.get('http://localhost:3001/api/admin/notices');
+        const response = await api.get('/admin/notices');
         const data = response.data;
         setNotices(data.notices);
       } catch (error) {
@@ -116,7 +116,7 @@ const NoticePage = () => {
 
   const handleNoticeClick = async (noticeId) => {
     try {
-      await axios.put(`http://localhost:3001/api/admin/notices/${noticeId}/increase-views`);
+      await api.put(`/admin/notices/${noticeId}/increase-views`);
     } catch (error) {
       console.error('조회수 증가 실패:', error.message);
     }

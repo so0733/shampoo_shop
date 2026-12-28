@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import styled from 'styled-components';
-import axios from 'axios';
+import api from '../../../api';
 import { useParams, useNavigate } from 'react-router-dom';
 
 import Header from '../../common/Header';
@@ -160,7 +160,7 @@ function DetailNoticePage() {
   useEffect(() => {
     const fetchNotice = async () => {
       try {
-        const response = await axios.get(`http://localhost:3001/api/admin/notices/${noticeId}`);
+        const response = await api.get(`/admin/notices/${noticeId}`);
         const data = response.data;
         setNotice(data.notice);
         
@@ -175,7 +175,7 @@ function DetailNoticePage() {
     
     const fetchPreviousNotice = async (noticeNo) => {
       try {
-        const response = await axios.get(`http://localhost:3001/api/admin/notices/previous/${noticeNo}`);
+        const response = await api.get(`/admin/notices/previous/${noticeNo}`);
         const data = response.data;
         setPreviousNotice(data.previousNotice);
       } catch (error) {
@@ -185,7 +185,7 @@ function DetailNoticePage() {
   
     const fetchNextNotice = async (noticeNo) => {
       try {
-        const response = await axios.get(`http://localhost:3001/api/admin/notices/next/${noticeNo}`);
+        const response = await api.get(`/admin/notices/next/${noticeNo}`);
         const data = response.data;
         setNextNotice(data.nextNotice);
       } catch (error) {

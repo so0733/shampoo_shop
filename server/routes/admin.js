@@ -1,3 +1,4 @@
+const { authenticated, admin } = require('../access');
 const express = require('express');
 const router = express.Router();
 const jwt = require('jsonwebtoken');
@@ -55,7 +56,7 @@ router.delete('/users', async (req, res) => {
 });
 
 // 상품 생성 API
-router.post('/products', async (req, res) => {
+router.post('/products', authenticated, admin, async (req, res) => {
   try {
     const { productCode, productImageURL, productName, inventoryQuantity, salesPrice } = req.body;
 
@@ -97,7 +98,7 @@ router.get('/products', async (req, res) => {
 });
 
 // 상품 수정 API
-router.patch('/products/:productId', async (req, res) => {
+router.patch('/products/:productId', authenticated, admin, async (req, res) => {
   try {
     const productId = req.params.productId;
     const { productCode, productImageURL, productName, inventoryQuantity, salesPrice } = req.body;
@@ -134,7 +135,7 @@ router.patch('/products/:productId', async (req, res) => {
 });
 
 // 상품 삭제 API
-router.delete('/products/:productId', async (req, res) => {
+router.delete('/products/:productId', authenticated, admin, async (req, res) => {
   try {
     const productId = req.params.productId;
 
@@ -461,7 +462,7 @@ router.get('/event/:eventId', async (req, res) => {
 });
 
 // 상품 수량 증가 API
-router.patch('/products/:productId/increase', async (req, res) => {
+router.patch('/products/:productId/increase', authenticated, admin, async (req, res) => {
   try {
     const productId = req.params.productId;
     const { inventoryQuantity } = req.body;
@@ -485,7 +486,7 @@ router.patch('/products/:productId/increase', async (req, res) => {
 });
 
 // 상품 수량 감소 API
-router.patch('/products/:productId/decrease', async (req, res) => {
+router.patch('/products/:productId/decrease', authenticated, admin, async (req, res) => {
   try {
     const productId = req.params.productId;
     const { inventoryQuantity } = req.body;

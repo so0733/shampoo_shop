@@ -1,3 +1,4 @@
+import { baseURL } from '../../api';
 import React, { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import styled, { css } from 'styled-components';
@@ -430,7 +431,7 @@ const SignUpForm = () => {
     }
   
     try {
-      const response = await fetch('http://localhost:3001/api/auth/signup', {
+      const response = await fetch(baseURL + '/auth/signup', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',

@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import styled from 'styled-components';
-import axios from 'axios';
+import api from '../../api';
 
 import ReactQuill from 'react-quill';
 import 'react-quill/dist/quill.snow.css';
@@ -247,7 +247,7 @@ const NoticePage = () => {
         e.preventDefault();
     
         try {
-            const response = await axios.post('http://localhost:3001/api/admin/notices', noticeData);
+            const response = await api.post('/admin/notices', noticeData);
     
             if (response.status === 201) {
                 alert('공지사항이 성공적으로 생성되었습니다.');
@@ -267,7 +267,7 @@ const NoticePage = () => {
     useEffect(() => {
         const fetchNotices = async () => {
             try {
-                const response = await axios.get('http://localhost:3001/api/admin/notices');
+                const response = await api.get('/admin/notices');
                 const data = response.data;
 
                 setNotices(data.notices);
@@ -300,7 +300,7 @@ const NoticePage = () => {
     
     const handleSubmitModal = async () => {
         try {
-            const response = await axios.patch(`http://localhost:3001/api/admin/notices/${selectedNotice.noticeId}`, {
+            const response = await api.patch(`/admin/notices/${selectedNotice.noticeId}`, {
                 noticeTitle: noticeData.noticeTitle,
                 noticeContent: noticeData.noticeContent,
                 noticeAuthor: noticeData.noticeAuthor,
@@ -321,7 +321,7 @@ const NoticePage = () => {
 
     const handleDeleteButton = async (noticeId) => {
         try {
-            const response = await axios.delete(`http://localhost:3001/api/admin/notices/${noticeId}`);
+            const response = await api.delete(`/admin/notices/${noticeId}`);
     
             if (response.status === 200) {
                 alert('공지사항이 성공적으로 삭제되었습니다.');

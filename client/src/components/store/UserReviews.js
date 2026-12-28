@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import styled from 'styled-components';
-import axios from 'axios';
+import api from '../../api';
 
 import { FaStar } from 'react-icons/fa';
 import { BsStars } from 'react-icons/bs';
@@ -117,7 +117,7 @@ function UserReviews() {
     useEffect(() => {
         const fetchReviews = async () => {
           try {
-            const response = await axios.get('http://localhost:3001/api/review/reviews');
+            const response = await api.get('/review/reviews');
             setReviews(response.data);
           } catch (error) {
             console.error('에러 : ', error);

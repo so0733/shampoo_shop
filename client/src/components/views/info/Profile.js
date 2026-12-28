@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import styled from 'styled-components';
-import axios from 'axios';
+import api from '../../../api';
 
 import AddressSearch from '../../AddressSearch/AddressSearch';
 
@@ -133,7 +133,7 @@ const Profile = () => {
   useEffect(() => {
     const fetchUserProfile = async () => {
       try {
-        const response = await axios.get('http://localhost:3001/api/user/profile', {
+        const response = await api.get('/user/profile', {
           headers: {
             Authorization: `Bearer ${localStorage.getItem('token')}`,
           },
@@ -160,8 +160,8 @@ const Profile = () => {
 
   const handlePasswordChange = async () => {
     try {
-      const response = await axios.put(
-        'http://localhost:3001/api/user/profile/password',
+      const response = await api.put(
+        '/user/profile/password',
         {
           oldPassword: currentPassword,
           newPassword: newPassword,
@@ -205,8 +205,8 @@ const Profile = () => {
 
   const handleProfileUpdate = async () => {
     try {
-      const response = await axios.put(
-        'http://localhost:3001/api/user/profile',
+      const response = await api.put(
+        '/user/profile',
         {
           zipcode: selectedAddress.zipcode || user.address.zipcode, // 우편번호를 선택된 값 또는 기존 값으로 설정
           basicAddress: basicAddress,

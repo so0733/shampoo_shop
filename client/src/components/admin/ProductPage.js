@@ -1,6 +1,6 @@
+import api, { baseURL, authHeaders } from '../../api';
 import React, { useState, useEffect } from 'react';
 import styled from 'styled-components';
-import axios from 'axios';
 
 import Modal from 'react-bootstrap/Modal';
 import Button from 'react-bootstrap/Button';
@@ -219,9 +219,10 @@ const ProductPage = () => {
         e.preventDefault();
     
         try {
-            const response = await fetch('http://localhost:3001/api/admin/products', {
+            const response = await fetch(baseURL + '/admin/products', {
                 method: 'POST',
                 headers: {
+                    ...authHeaders(),
                     'Content-Type': 'application/json'
                 },
                 body: JSON.stringify(productData)
@@ -253,7 +254,7 @@ const ProductPage = () => {
     useEffect(() => {
         const fetchProducts = async () => {
             try {
-                const response = await axios.get('http://localhost:3001/api/admin/products');
+                const response = await api.get('/admin/products');
                 const data = response.data;
 
                 setProducts(data.products);
@@ -278,7 +279,7 @@ const ProductPage = () => {
     
     const handleSubmitModal = async () => {
         try {
-            const response = await axios.patch(`http://localhost:3001/api/admin/products/${selectedProduct.productId}`, {
+            const response = await api.patch(`/admin/products/${selectedProduct.productId}`, {
                 productCode: productData.productCode,
                 productImageURL: productData.productImageURL,
                 productName: productData.productName,
@@ -301,7 +302,7 @@ const ProductPage = () => {
     
     const handleDeleteButton = async (productId) => {
         try {
-            const response = await axios.delete(`http://localhost:3001/api/admin/products/${productId}`);
+            const response = await api.delete(`/admin/products/${productId}`);
     
             if (response.status === 200) {
                 alert('상품이 성공적으로 삭제되었습니다.');

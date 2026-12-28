@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import styled from 'styled-components';
-import axios from 'axios';
+import api from '../../../api';
 import { useNavigate } from 'react-router-dom';
 
 const Container = styled.div`
@@ -95,7 +95,7 @@ const DeleteProfile = () => {
         if (isChecked) {
             try {
                 // 회원 탈퇴 요청 보내기
-                const response = await axios.delete('http://localhost:3001/api/user/profile', {
+                const response = await api.delete('/user/profile', {
                     headers: {
                         Authorization: `Bearer ${localStorage.getItem('token')}`,
                     },

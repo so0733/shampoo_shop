@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import styled from 'styled-components';
-import axios from 'axios';
+import api from '../../../api';
 
 import Button from 'react-bootstrap/Button';
 import Modal from 'react-bootstrap/Modal';
@@ -121,7 +121,7 @@ const Review = ({ show, handleClose, productInfo }) => {
         e.preventDefault();
     
         try {
-            await axios.post('http://localhost:3001/api/review/reviews', formData);
+            await api.post('/review/reviews', formData);
             handleClose();
         } catch (error) {
             console.error('에러 : ', error);

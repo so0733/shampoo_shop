@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import styled from 'styled-components';
-import axios from 'axios';
+import api from '../../../api';
 
 import { BsChevronUp, BsChevronDown } from "react-icons/bs";
 
@@ -94,7 +94,7 @@ function DetailSelect({ onSelectOption }) {
   useEffect(() => {
     const fetchProducts = async () => {
       try {
-        const response = await axios.get('http://localhost:3001/api/cart/products');
+        const response = await api.get('/cart/products');
         const data = response.data;
         
         setProducts(data.products);
