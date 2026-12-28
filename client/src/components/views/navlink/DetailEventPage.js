@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import styled from 'styled-components';
-import axios from 'axios';
+import api from '../../../api';
 import { useParams, useNavigate } from 'react-router-dom';
 
 import Header from '../../common/Header';
@@ -96,7 +96,7 @@ function DetailEventPage() {
     useEffect(() => {
         const fetchEvent = async () => {
             try {
-                const response = await axios.get(`http://localhost:3001/api/admin/event/${eventId}`);
+                const response = await api.get(`/admin/event/${eventId}`);
                 const data = response.data;
                 
                 setEvent(data.event);

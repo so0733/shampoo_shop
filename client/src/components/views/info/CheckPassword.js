@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import styled from 'styled-components';
-import axios from 'axios';
+import api from '../../../api';
 
 const Container = styled.div`
   display: flex;
@@ -62,7 +62,7 @@ const CheckPassword = ({ onSuccess }) => {
     try {
       const token = localStorage.getItem('token');
 
-      await axios.post('http://localhost:3001/api/auth/check-password', { password },
+      await api.post('/auth/check-password', { password },
         {
           headers: {
             'Content-Type': 'application/json',

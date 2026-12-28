@@ -1,3 +1,4 @@
+import { baseURL, authHeaders } from '../../api';
 import React, { useState, useEffect } from 'react';
 import styled from 'styled-components';
 
@@ -115,7 +116,7 @@ function OrderPage() {
     useEffect(() => {
         const fetchOrders = async () => {
             try {
-                const response = await fetch('http://localhost:3001/api/payment/orders');
+                const response = await fetch(baseURL + '/payment/orders', { headers: authHeaders() });
                 if (!response.ok) {
                     throw new Error('Failed to fetch orders');
                 }
@@ -139,15 +140,17 @@ function OrderPage() {
     const handleStatusChange = async (orderNumber, event) => {
         const newStatus = event.target.value;
         try {
-            await fetch(`http://localhost:3001/api/payment/orders/${orderNumber}/status`, {
+            const result = await fetch(baseURL + `/payment/orders/${orderNumber}/status`, {
                 method: 'PUT',
                 headers: {
+                    ...authHeaders(),
                     'Content-Type': 'application/json'
                 },
                 body: JSON.stringify({ status: newStatus })
             });
+            if (!result.ok) throw new Error('주문 상태 변경 실패');
 
-            const response = await fetch('http://localhost:3001/api/payment/orders');
+            const response = await fetch(baseURL + '/payment/orders', { headers: authHeaders() });
             if (!response.ok) {
                 throw new Error('Failed to fetch orders');
             }
@@ -155,7 +158,7 @@ function OrderPage() {
             const data = await response.json();
             setOrders(data);
         } catch (error) {
-            console.error('Error updating order status:', error);
+            alert('주문 상태를 변경하지 못했습니다. 새로고침 후 다시 시도해주세요.');
         }
     };
 
@@ -202,13 +205,9 @@ function OrderPage() {
                             <TableCell>
                                 <SelectCell>
                                     <Select value={order.status} onChange={(event) => handleStatusChange(order.orderNumber, event)}>
-                                        <option value="주문접수">주문접수</option>
-                                        <option value="결제완료">결제완료</option>
-                                        <option value="배송준비중">배송준비중</option>
-                                        <option value="배송중">배송중</option>
-                                        <option value="배송완료">배송완료</option>
-                                        <option value="취소요청">취소요청</option>
-                                        <option value="취소완료">취소완료</option>
+                                        {[order.status, ...order.nextStatuses].map(status => (
+                                            <option key={status} value={status}>{status}</option>
+                                        ))}
                                     </Select>
                                 </SelectCell>
                             </TableCell>

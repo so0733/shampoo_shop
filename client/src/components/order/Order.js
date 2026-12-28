@@ -1,7 +1,8 @@
+import { totals } from '../../checkout';
 import React, { useState, useEffect } from 'react';
 import styled from 'styled-components';
-import { useLocation, useNavigate } from 'react-router-dom';
-import axios from 'axios';
+import { Navigate, useLocation, useNavigate } from 'react-router-dom';
+import api from '../../api';
 
 import Header from '../common/Header';
 import Footer from '../common/Footer';
@@ -39,13 +40,13 @@ const TableHeader = styled.th`
     font-weight: 600;
     text-align: center;
     border-bottom: 1px solid #ccc;
-    width: ${props => props.title ? '50%' : 'auto'};
+    width: ${props => props.$title ? '50%' : 'auto'};
 `;
 
 const TableCell = styled.td`
     padding: 15px 0;
     font-family: "pretendard";
-    text-align: ${props => props.title ? 'start' : 'center'};
+    text-align: ${props => props.$title ? 'start' : 'center'};
     border-bottom: 1px solid #ccc;
 `;
 
@@ -231,8 +232,8 @@ const PaymentButton = styled.label`
     font-size: 16px;
     font-family: "pretendard";
     text-align: center;
-    color: ${props => (props.active ? 'white' : '#393e46')};
-    background-color: ${props => (props.active ? '#007D80' : 'transparent')};
+    color: ${props => (props.$active ? 'white' : '#393e46')};
+    background-color: ${props => (props.$active ? '#007D80' : 'transparent')};
     border: 1px solid #eee;
     border-radius: 5px;
     cursor: pointer;
@@ -253,43 +254,26 @@ const SubmitButton = styled.button`
 
 function Order() {
     const location = useLocation();
-    const { selectedItems, quantity } = location.state;
-
-    const [checkedItems, setCheckedItems] = useState([]);
-    const [isCancelVisible, setCancelVisible] = useState(false);
+    const selectedItems = location.state?.selectedItems ?? [];
+    const [checkedItems, setCheckedItems] = useState(() => selectedItems.map((_, index) => index));
+    const [submitting, setSubmitting] = useState(false);
     const [user, setUser] = useState(null);
     const [deliveryMemo, setDeliveryMemo] = useState('');
     const [selectedPaymentMethod, setSelectedPaymentMethod] = useState(null);
     const navigate = useNavigate();
 
-    const handleCheckboxChange = (index) => {
-        if (checkedItems.includes(index)) {
-            setCheckedItems(checkedItems.filter(item => item !== index));
-            setCancelVisible(false);
-        } else {
-            setCheckedItems([...checkedItems, index]);
-            setCancelVisible(true);
-        }
+    const handleCheckboxChange = index => {
+        setCheckedItems(previous => previous.includes(index)
+            ? previous.filter(item => item !== index)
+            : [...previous, index]);
     };
-
-    const calculateTotalPrice = () => {
-        let totalPrice = 0;
-        selectedItems.forEach((item, index) => {
-            if (checkedItems.includes(index)) {
-                totalPrice += parseInt(item.price) * quantity;
-            }
-        });
-        return totalPrice;
-    };
+    const orderItems = selectedItems.filter((_, index) => checkedItems.includes(index));
+    const { subtotal, shippingFee, totalPrice } = totals(orderItems);
 
     useEffect(() => {
         const fetchUserInfo = async () => {
             try {
-                const response = await axios.get('http://localhost:3001/api/user/profile', {
-                    headers: {
-                      Authorization: `Bearer ${localStorage.getItem('token')}`,
-                    },
-                });
+                const response = await api.get('/user/profile');
                 setUser(response.data.user);
             } catch (error) {
                 console.error('프로필 정보를 가져오는 중에 오류가 발생했습니다', error);
@@ -298,6 +282,8 @@ function Order() {
 
         fetchUserInfo();
     }, []);
+
+    if (!selectedItems.length) return <Navigate to="/cart" replace />;
 
     const deliveryMemoOptions = [
         { value: '', label: '배송 메모를 선택해 주세요' },
@@ -322,18 +308,15 @@ function Order() {
     };
 
     const handlePayment = async () => {
+        if (submitting) return;
+        if (!orderItems.length) return alert('주문할 상품을 선택해주세요.');
+        if (!user) return alert('로그인 정보를 확인해주세요.');
+        if (!selectedPaymentMethod) return alert('결제수단을 선택해주세요.');
+        setSubmitting(true);
         try {
             const paymentInfo = {
                 orderInfo: {
-                    orderNumber: 'SHAMPOOSHOP' + Math.floor(100000000000 + Math.random() * 900000000000).toString().substring(0, 12),
-                    items: selectedItems.map(item => ({
-                        name: item.name,
-                        price: item.price,
-                        quantity: quantity
-                    })),
-                    totalPrice: calculateTotalPrice(),
-                    shippingFee: calculateTotalPrice() >= 50000 ? 0 : 3000,
-                    username: user.username,
+                    items: orderItems.map(({ productId, quantity, price }) => ({ productId, quantity, price })),
                     customername: user.name,
                     phone: user.phone,
                     email: user.email,
@@ -343,17 +326,15 @@ function Order() {
                 }
             };
     
-            await axios.post('http://localhost:3001/api/payment/orders', paymentInfo, {
-                headers: {
-                    Authorization: `Bearer ${localStorage.getItem('token')}`,
-                },
-            });
-            alert('결제가 완료되었습니다.');
+            await api.post('/payment/orders', paymentInfo);
+            alert('주문이 접수되었습니다.');
             
             navigate('/');
         } catch (error) {
             console.error('결제 과정에서 오류가 발생했습니다:', error);
-            alert('결제 과정에서 오류가 발생했습니다. 다시 시도해주세요.');
+            alert(error.response?.data?.message || '주문 접수에 실패했습니다.');
+        } finally {
+            setSubmitting(false);
         }
     };
     
@@ -371,11 +352,11 @@ function Order() {
                             <tr>
                                 <TableHeader>선택</TableHeader>
                                 <TableHeader>이미지</TableHeader>
-                                <TableHeader title>상품정보</TableHeader>
+                                <TableHeader $title>상품정보</TableHeader>
                                 <TableHeader>판매가</TableHeader>
                                 <TableHeader>수량</TableHeader>
                                 <TableHeader>배송비</TableHeader>
-                                <TableHeader>합계</TableHeader>
+                                <TableHeader>상품 합계</TableHeader>
                             </tr>
                         </thead>
                         
@@ -383,16 +364,16 @@ function Order() {
                             {selectedItems.map((item, index) => (
                                 <tr key={index}>
                                     <TableCell>
-                                        <LargeCheckbox type="checkbox" onChange={() => handleCheckboxChange(index)} />
+                                        <LargeCheckbox type="checkbox" checked={checkedItems.includes(index)} onChange={() => handleCheckboxChange(index)} />
                                     </TableCell>
                                     <TableCell>
                                         <img src={item.productImageURL} alt="Product" style={{ width: '60px', height: '60px' }} />
                                     </TableCell>
-                                    <TableCell title>{item.name}</TableCell>
+                                    <TableCell $title>{item.name}</TableCell>
                                     <TableCell>{parseInt(item.price).toLocaleString()}</TableCell>
-                                    <TableCell>{quantity}</TableCell>
-                                    <TableCell>{parseInt(item.price) * quantity >= 50000 ? '0' : '3,000'}</TableCell>
-                                    <TableCell>{(parseInt(item.price) * quantity + (parseInt(item.price) * quantity >= 50000 ? 0 : 3000)).toLocaleString()}</TableCell>
+                                    <TableCell>{item.quantity}</TableCell>
+                                    <TableCell>주문별 합산</TableCell>
+                                    <TableCell>{(item.price * item.quantity).toLocaleString()}</TableCell>
                                 </tr>
                             ))}
                         </tbody>
@@ -400,14 +381,14 @@ function Order() {
                     
                     <TotalContainer>
                         <TotalFont>상품 구매 금액</TotalFont>
-                        <Total2Font>{calculateTotalPrice().toLocaleString()}원</Total2Font>
+                        <Total2Font>{subtotal.toLocaleString()}원</Total2Font>
                         <TotalFont> + 배송비</TotalFont>
-                        <Total2Font>{calculateTotalPrice() >= 50000 ? 0 : 3000}원</Total2Font>
+                        <Total2Font>{shippingFee.toLocaleString()}원</Total2Font>
                         <TotalFont> = 합계</TotalFont>
-                        <Total2Font>{(calculateTotalPrice() + (calculateTotalPrice() >= 50000 ? 0 : 3000)).toLocaleString()}원</Total2Font>
+                        <Total2Font>{totalPrice.toLocaleString()}원</Total2Font>
                     </TotalContainer>
 
-                    {isCancelVisible && (
+                    {orderItems.length > 0 && (
                         <CancelButton onClick={handleCancelOrder}>주문 취소</CancelButton>
                     )}
 
@@ -417,17 +398,17 @@ function Order() {
 
                             <Row>
                                 <List>보내는 분</List>
-                                <Input type="text" value={user ? user.name : ''} />
+                                <Input readOnly type="text" value={user ? user.name : ''} />
                             </Row>
 
                             <Row>
                                 <List>휴대폰</List>
-                                <Input type="text" value={user ? user.phone : ''} />
+                                <Input readOnly type="text" value={user ? user.phone : ''} />
                             </Row>
                             
                             <Row>
                                 <List>이메일</List>
-                                <Input type="text" value={user ? user.email : ''} />
+                                <Input readOnly type="text" value={user ? user.email : ''} />
                             </Row> <br />
 
                             <ListFont>배송 정보</ListFont>
@@ -435,7 +416,7 @@ function Order() {
                             <Row>
                                 <List>배송지</List>
                                 <DeliveryInput 
-                                    value={user ? `${user.address.zipcode}\n ${user.address.basicAddress}\n ${user.address.detailAddress} ${user.address.extraAddress}` : ''} 
+                                    readOnly value={user ? `${user.address.zipcode}\n ${user.address.basicAddress}\n ${user.address.detailAddress} ${user.address.extraAddress}` : ''}
                                     rows={4} 
                                 />
                             </Row>
@@ -454,13 +435,13 @@ function Order() {
                         <RightContainer>
                             <ListFont>결제 수단</ListFont>
                              <Row>
-                                <PaymentButton active={selectedPaymentMethod === '신용카드'} onClick={() => handlePaymentMethodSelect('신용카드')}>
+                                <PaymentButton $active={selectedPaymentMethod === '신용카드'} onClick={() => handlePaymentMethodSelect('신용카드')}>
                                     신용카드
                                 </PaymentButton>
-                                <PaymentButton active={selectedPaymentMethod === '휴대폰 결제'} onClick={() => handlePaymentMethodSelect('휴대폰 결제')}>
+                                <PaymentButton $active={selectedPaymentMethod === '휴대폰 결제'} onClick={() => handlePaymentMethodSelect('휴대폰 결제')}>
                                     휴대폰 결제
                                 </PaymentButton>
-                                <PaymentButton active={selectedPaymentMethod === '무통장 입금'} onClick={() => handlePaymentMethodSelect('무통장 입금')}>
+                                <PaymentButton $active={selectedPaymentMethod === '무통장 입금'} onClick={() => handlePaymentMethodSelect('무통장 입금')}>
                                     무통장 입금
                                 </PaymentButton>
                             </Row>
@@ -469,22 +450,22 @@ function Order() {
 
                             <Row>
                                 <LeftBox>상품 구매 금액</LeftBox>
-                                <RightBox>{calculateTotalPrice().toLocaleString()}원</RightBox>
+                                <RightBox>{subtotal.toLocaleString()}원</RightBox>
                             </Row>
 
                             <Row>
                                <LeftBox>배송비</LeftBox>
-                                <RightBox>{calculateTotalPrice() >= 50000 ? 0 : 3000}원</RightBox>
+                                <RightBox>{shippingFee.toLocaleString()}원</RightBox>
                             </Row>
 
                             <Row>
                                 <PaymentBox>
                                     <OrderLeftBox>최종 결제 금액</OrderLeftBox>
-                                    <OrderRightBox>{(calculateTotalPrice() + (calculateTotalPrice() >= 50000 ? 0 : 3000)).toLocaleString()}원</OrderRightBox>
+                                    <OrderRightBox>{totalPrice.toLocaleString()}원</OrderRightBox>
                                 </PaymentBox>
                             </Row>
 
-                            <SubmitButton onClick={handlePayment}>결제하기</SubmitButton>
+                            <SubmitButton disabled={submitting} onClick={handlePayment}>결제하기</SubmitButton>
                         </RightContainer>
                     </InputContainer>
                 </ContentContainer>

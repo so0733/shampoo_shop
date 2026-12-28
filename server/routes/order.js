@@ -1,143 +1,76 @@
-const express = require('express');
-const router = express.Router();
+const { randomInt } = require('node:crypto');
+const router = require('express').Router();
 const Order = require('../models/Order');
+const Product = require('../models/product');
+const { authenticated, admin } = require('../access');
+const { quote, present, transitions } = require('../checkout');
 
-// 주문 생성 API
-router.post('/orders', async (req, res) => {
-    try {
-        // 클라이언트로부터 받은 주문 정보
-        const { orderInfo } = req.body;
+router.use(authenticated);
 
-        // 주문 번호 생성 (랜덤한 12자리 숫자)
-        const orderNumber = 'SHAMPOOSHOP' + Math.floor(100000000000 + Math.random() * 900000000000).toString().substring(0, 12);
-
-        // 상품 가격 및 수량 계산
-        let totalPrice = 0;
-        orderInfo.items.forEach(item => {
-            totalPrice += item.price * item.quantity;
-        });
-
-        // 배송비 계산
-        const shippingFee = totalPrice >= 50000 ? 0 : 3000;
-
-        // 주문 객체 생성
-        const order = new Order({
-            orderNumber,
-            items: orderInfo.items.map(item => ({
-                name: item.name,
-                price: item.price,
-                quantity: item.quantity
-            })),
-            totalPrice,
-            shippingFee,
-            username: orderInfo.username,
-            customername: orderInfo.customername,
-            phone: orderInfo.phone,
-            email: orderInfo.email,
-            deliveryAddress: orderInfo.deliveryAddress,
-            deliveryMemo: orderInfo.deliveryMemo,
-            paymentMethod: orderInfo.paymentMethod
-        });
-
-        // 데이터베이스에 저장
-        const savedOrder = await order.save();
-
-        res.status(201).json(savedOrder);
-    } catch (error) {
-        console.error(error);
-        res.status(500).json({ message: '서버 오류' });
+router.post('/orders', async (req, res, next) => {
+  try {
+    const info = req.body?.orderInfo;
+    if (!Array.isArray(info?.items) || !info.items.length ||
+        info.items.some(line => typeof line?.productId !== 'string') ||
+        info.paymentMethod !== '무통장 입금') {
+      return res.status(400).json({ message: '상품과 결제수단을 확인해주세요.' });
     }
+    const products = await Product.find({ productId: { $in: info.items.map(i => i.productId) } });
+    const pricing = quote(info.items, products);
+    if (pricing.error) return res.status(409).json({ message: pricing.error });
+
+    const { customername, phone, email, deliveryAddress, deliveryMemo, paymentMethod } = info;
+    const order = new Order({
+      ...pricing, username: req.account.username,
+      customername, phone, email, deliveryAddress, deliveryMemo, paymentMethod
+    });
+    order.orderNumber = 'SHAMPOOSHOP' + randomInt(100000000000, 1000000000000);
+    await order.save();
+    res.status(201).json(present(order.toObject()));
+  } catch (error) {
+    if (error.name === 'ValidationError') return res.status(400).json({ message: '주문 정보를 확인해주세요.' });
+    next(error);
+  }
 });
 
-// 주문 조회 API
-router.get('/orders/user/:username', async (req, res) => {
+function list(filter) {
+  return async (req, res, next) => {
     try {
-        // URL 파라미터에서 사용자 이름 추출
-        const { username } = req.params;
-
-        // 해당 사용자의 주문을 검색
-        const orders = await Order.find({ username });
-
-        if (!orders || orders.length === 0) {
-            return res.status(404).json({ message: '주문을 찾을 수 없습니다.' });
-        }
-
-        // 해당 사용자의 주문을 반환
-        res.status(200).json(orders);
+      const orders = await Order.find(filter(req)).sort({ createdAt: -1 }).lean();
+      res.json(orders.map(present));
     } catch (error) {
-        console.error(error);
-        res.status(500).json({ message: '서버 오류' });
+      next(error);
     }
-});
+  };
+}
 
-// 주문 취소 API
-router.put('/orders/:orderNumber/cancel', async (req, res) => {
+router.get('/orders', admin, list(() => ({})));
+router.get('/orders/user/:username', (req, res, next) => {
+  if (req.params.username !== req.account.username) return res.sendStatus(403);
+  next();
+}, list(req => ({ username: req.account.username })));
+
+function changeStatus(cancel) {
+  return async (req, res, next) => {
     try {
-        // URL 파라미터에서 주문 번호 추출
-        const { orderNumber } = req.params;
+      const status = cancel ? '취소요청' : req.body?.status;
+      const allowed = Object.keys(transitions).filter(from => transitions[from].includes(status));
+      if (!allowed.length) return res.sendStatus(400);
 
-        // 주문을 데이터베이스에서 찾음
-        const order = await Order.findOne({ orderNumber });
-
-        if (!order) {
-            return res.status(404).json({ message: '주문을 찾을 수 없습니다.' });
-        }
-
-        // 주문 상태를 취소요청으로 변경
-        order.status = '취소요청';
-
-        // 변경된 주문 정보 저장
-        const updatedOrder = await order.save();
-
-        res.status(200).json(updatedOrder);
+      // Check the current state and ownership in the same write.
+      const filter = { orderNumber: req.params.orderNumber, status: { $in: allowed } };
+      if (cancel) filter.username = req.account.username;
+      const order = await Order.findOneAndUpdate(filter, { $set: { status } },
+        { new: true, runValidators: true }).lean();
+      if (!order) return res.status(409).json({ message: '변경할 수 없는 주문입니다.' });
+      res.json(present(order));
     } catch (error) {
-        console.error(error);
-        res.status(500).json({ message: '서버 오류' });
+      next(error);
     }
-});
+  };
+}
 
-// 전체 주문 조회 API
-router.get('/orders', async (req, res) => {
-    try {
-        const orders = await Order.find();
-
-        if (!orders || orders.length === 0) {
-            return res.status(404).json({ message: '주문을 찾을 수 없습니다.' });
-        }
-
-        res.status(200).json(orders);
-    } catch (error) {
-        console.error(error);
-        res.status(500).json({ message: '서버 오류' });
-    }
-});
-
-// 주문 상태 변경 API
-router.put('/orders/:orderNumber/status', async (req, res) => {
-    try {
-        // URL 파라미터에서 주문 번호 추출
-        const { orderNumber } = req.params;
-        // 요청 본문에서 새로운 상태 추출
-        const { status } = req.body;
-
-        // 주문을 데이터베이스에서 찾음
-        const order = await Order.findOne({ orderNumber });
-
-        if (!order) {
-            return res.status(404).json({ message: '주문을 찾을 수 없습니다.' });
-        }
-
-        // 주문 상태를 요청된 상태로 변경
-        order.status = status;
-
-        // 변경된 주문 정보 저장
-        const updatedOrder = await order.save();
-
-        res.status(200).json(updatedOrder);
-    } catch (error) {
-        console.error(error);
-        res.status(500).json({ message: '서버 오류' });
-    }
-});
+router.put('/orders/:orderNumber/cancel', changeStatus(true));
+router.put('/orders/:orderNumber/status', admin, changeStatus(false));
 
 module.exports = router;

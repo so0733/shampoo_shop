@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import styled, { css } from 'styled-components';
-import axios from 'axios';
+import api from '../../api';
 
 const Container = styled.div`
   display: flex;
@@ -100,7 +100,7 @@ const LoginForm = () => {
     }
 
     try {
-      const response = await axios.post('http://localhost:3001/api/auth/login', { username, password });
+      const response = await api.post('/auth/login', { username, password });
   
       if (response && response.data) {
         const { token, user } = response.data;

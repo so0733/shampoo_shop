@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import styled from 'styled-components';
-import axios from 'axios';
+import api from '../../api';
 
 import Header from '../common/Header';
 import Footer from '../common/Footer';
@@ -103,7 +103,7 @@ const AdminPage = () => {
     // 상품 데이터를 서버에서 가져오는 함수
     const fetchProducts = async () => {
         try {
-            const response = await axios.get('http://localhost:3001/api/admin/products');
+            const response = await api.get('/admin/products');
             const data = response.data;
             setProducts(data.products);
         } catch (error) {
@@ -118,7 +118,7 @@ const AdminPage = () => {
     // 상품 수량 증가 함수
     const increaseQuantity = async (productId) => {
         try {
-            await axios.patch(`http://localhost:3001/api/admin/products/${productId}/increase`, { inventoryQuantity: 1 });
+            await api.patch(`/admin/products/${productId}/increase`, { inventoryQuantity: 1 });
             // 증가 요청 후 상품 재고 다시 불러오기
             fetchProducts();
         } catch (error) {
@@ -129,7 +129,7 @@ const AdminPage = () => {
     // 상품 수량 감소 함수
     const decreaseQuantity = async (productId) => {
         try {
-            await axios.patch(`http://localhost:3001/api/admin/products/${productId}/decrease`, { inventoryQuantity: 1 });
+            await api.patch(`/admin/products/${productId}/decrease`, { inventoryQuantity: 1 });
             // 감소 요청 후 상품 재고 다시 불러오기
             fetchProducts();
         } catch (error) {

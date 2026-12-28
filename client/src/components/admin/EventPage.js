@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import styled from 'styled-components';
-import axios from 'axios';
+import api from '../../api';
 
 import Modal from 'react-bootstrap/Modal';
 import Button from 'react-bootstrap/Button';
@@ -212,7 +212,7 @@ const EventPage = () => {
     const handleSubmit = async (e) => {
         e.preventDefault();
         try {
-            const response = await axios.post('http://localhost:3001/api/admin/event', eventData);
+            const response = await api.post('/admin/event', eventData);
             if (response.status === 201) {
                 alert('이벤트가 성공적으로 생성되었습니다.');
                 setEventData({
@@ -235,7 +235,7 @@ const EventPage = () => {
     useEffect(() => {
         const fetchEvent = async () => {
             try {
-                const response = await axios.get('http://localhost:3001/api/admin/event');
+                const response = await api.get('/admin/event');
                 const data = response.data;
 
                 setEvent(data.event);
@@ -268,7 +268,7 @@ const EventPage = () => {
 
     const handleSubmitModal = async () => {
         try {
-            const response = await axios.patch(`http://localhost:3001/api/admin/event/${selectedEvent.eventId}`, {
+            const response = await api.patch(`/admin/event/${selectedEvent.eventId}`, {
                 eventTitle: eventData.eventTitle,
                 eventContent: eventData.eventContent,
                 eventPromotionCode: eventData.eventPromotionCode,
@@ -293,7 +293,7 @@ const EventPage = () => {
 
     const handleDeleteButton = async (eventId) => {
         try {
-            const response = await axios.delete(`http://localhost:3001/api/admin/event/${eventId}`);
+            const response = await api.delete(`/admin/event/${eventId}`);
     
             if (response.status === 200) {
                 alert('이벤트가 성공적으로 삭제되었습니다.');

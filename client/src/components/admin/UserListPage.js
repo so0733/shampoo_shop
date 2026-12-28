@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import styled from 'styled-components';
-import axios from 'axios';
+import api from '../../api';
 
 import Modal from 'react-bootstrap/Modal';
 import Button from 'react-bootstrap/Button';
@@ -95,7 +95,7 @@ const UserListPage = () => {
                     headers: { Authorization: `Bearer ${token}` }
                 };
                 
-                const response = await axios.get('http://localhost:3001/api/admin/users', config);
+                const response = await api.get('/admin/users', config);
                 const formattedUsers = response.data.users.map(user => ({
                     ...user, phone: formatPhoneNumber(user.phone)
                 }));
@@ -125,7 +125,7 @@ const UserListPage = () => {
                 headers: { Authorization: `Bearer ${token}` }
             };
     
-            await axios.delete(`http://localhost:3001/api/admin/users/${selectedUser.username}`, config);
+            await api.delete(`/admin/users/${selectedUser.username}`, config);
             
             // 사용자 삭제 후 사용자 목록을 다시 불러옴
             fetchUsers();
@@ -144,7 +144,7 @@ const UserListPage = () => {
                 headers: { Authorization: `Bearer ${token}` }
             };
             
-            const response = await axios.get('http://localhost:3001/api/admin/users', config);
+            const response = await api.get('/admin/users', config);
             const formattedUsers = response.data.users.map(user => ({
                 ...user, phone: formatPhoneNumber(user.phone)
             }));

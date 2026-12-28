@@ -6,7 +6,9 @@ const orderSchema = new mongoose.Schema({
         type: String,
         required: true
     },
+    subtotal: Number,
     items: [{
+        productId: String,
         name: {
             type: String,
             required: true
@@ -66,7 +68,7 @@ const orderSchema = new mongoose.Schema({
     },
     createdAt: {
         type: Date,
-        default: () => new Date().setUTCHours(0, 0, 0, 0)
+        default: Date.now
     }
 });
 

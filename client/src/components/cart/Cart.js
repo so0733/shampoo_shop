@@ -1,5 +1,6 @@
+import { totals, checkoutItems } from '../../checkout';
 import React, { useState, useEffect } from 'react';
-import axios from 'axios';
+import api from '../../api';
 import styled from 'styled-components';
 import { useNavigate } from 'react-router-dom';
 
@@ -220,13 +221,13 @@ const SubmitButton2 = styled.button`
 function Cart() {
   const [cart, setCart] = useState([]);
   const [selectedItems, setSelectedItems] = useState([]);
-  const [selectAll, setSelectAll] = useState(false);
+  const selectAll = cart.length > 0 && selectedItems.length === cart.length;
   const navigate = useNavigate();
 
   useEffect(() => {
     const fetchCartItems = async () => {
       try {
-        const response = await axios.get('http://localhost:3001/api/cart/shoppingbasket');
+        const response = await api.get('/cart/shoppingbasket');
         const data = response.data;
 
         setCart(data.cartItems);
@@ -254,67 +255,30 @@ function Cart() {
       const allIndexes = cart.map((_, index) => index);
       setSelectedItems(allIndexes);
     }
-    setSelectAll(!selectAll);
   };
 
   const handleDeleteSelected = async () => {
     try {
-      console.log("Selected items:", selectedItems); // 추가
       await Promise.all(selectedItems.map(async (index) => {
-        console.log("Deleting item:", cart[index]); // 추가
-        await axios.delete(`http://localhost:3001/api/cart/remove/${cart[index]._id}`);
+        await api.delete(`/cart/remove/${cart[index]._id}`);
       }));
       setCart(cart.filter((_, index) => !selectedItems.includes(index)));
       setSelectedItems([]);
-      setSelectAll(false);
     } catch (error) {
       console.error('선택된 상품 삭제 실패:', error.message);
     }
   };
   
-  const calculateTotalPrice = () => {
-    let totalPrice = 0;
-    cart.forEach((item, index) => {
-      if (selectedItems.includes(index)) {
-        totalPrice += parseInt(item.price) * item.quantity;
-      }
-    });
-    return totalPrice;
+  const selected = cart.filter((_, index) => selectedItems.includes(index));
+  const { subtotal, shippingFee, totalPrice } = totals(selected);
+
+  const startOrder = items => {
+    if (!localStorage.getItem('username')) return alert('로그인 후에 사용 가능합니다.');
+    if (!items.length) return alert('주문할 상품을 선택해주세요.');
+    if (items.some(item => !item.productId)) return alert('상품 정보를 확인할 수 없습니다. 상품을 다시 담아주세요.');
+    navigate('/order', { state: { selectedItems: checkoutItems(items) } });
   };
 
-  const handleOrderAllItems = () => {
-    const isLoggedIn = localStorage.getItem('username');
-
-    if (isLoggedIn) {
-    const itemsToOrder = cart.map(item => ({
-      productImageURL: item.productImageURL,
-      name: item.productName,
-      price: item.price
-    }));
-    
-    navigate('/order', { state: { selectedItems: itemsToOrder, quantity: 1 } });
-    } else {
-      alert('로그인 후에 사용 가능합니다.');
-    }
-  };
-
-  const handleOrderSelectedItems = () => {
-    const isLoggedIn = localStorage.getItem('username');
-
-    if (isLoggedIn) {
-      const selectedItemsToOrder = selectedItems.map(index => ({
-        productImageURL: cart[index].productImageURL,
-        name: cart[index].productName,
-        price: cart[index].price
-      }));
-      
-      navigate('/order', { state: { selectedItems: selectedItemsToOrder, quantity: 1 } });
-    } else {
-      alert('로그인 후에 사용 가능합니다.');
-    }
-  };
-  
-  
   return (
     <div>
       <Header />
@@ -340,7 +304,7 @@ function Cart() {
                   <TableHeader>판매가</TableHeader>
                   <TableHeader>수량</TableHeader>
                   <TableHeader>배송비</TableHeader>
-                  <TableHeader>합계</TableHeader>
+                  <TableHeader>상품 합계</TableHeader>
                 </tr>
               </thead>
 
@@ -365,8 +329,8 @@ function Cart() {
                       <TableCell title>{item.productName}</TableCell>
                       <TableCell>{parseInt(item.price).toLocaleString()}</TableCell>
                       <TableCell>{item.quantity}</TableCell>
-                      <TableCell>{parseInt(item.price) * item.quantity >= 50000 ? '0' : '3,000'}</TableCell>
-                      <TableCell>{(parseInt(item.price) * item.quantity + (parseInt(item.price) * item.quantity >= 50000 ? 0 : 3000)).toLocaleString()}</TableCell>
+                      <TableCell>주문별 합산</TableCell>
+                      <TableCell>{(item.price * item.quantity).toLocaleString()}</TableCell>
                     </tr>
                   ))
                 )}
@@ -376,11 +340,11 @@ function Cart() {
 
           <TotalContainer>
             <TotalFont>상품 구매 금액</TotalFont>
-            <Total2Font>{calculateTotalPrice().toLocaleString()}원</Total2Font>
+            <Total2Font>{subtotal.toLocaleString()}원</Total2Font>
             <TotalFont> + 배송비</TotalFont>
-            <Total2Font>{calculateTotalPrice() >= 50000? 0: 3000}원</Total2Font>
+            <Total2Font>{shippingFee.toLocaleString()}원</Total2Font>
             <TotalFont> = 합계</TotalFont>
-            <Total2Font>{(calculateTotalPrice() + (calculateTotalPrice() >= 50000 ? 0 : 3000)).toLocaleString()}원</Total2Font>
+            <Total2Font>{totalPrice.toLocaleString()}원</Total2Font>
           </TotalContainer>
         </ContentContainer>
 
@@ -392,26 +356,26 @@ function Cart() {
             <OrderBox>
               <LeftBox> 총 주문 금액 </LeftBox>
               <RightBox>
-                {calculateTotalPrice().toLocaleString()}원
+                {subtotal.toLocaleString()}원
               </RightBox>
             </OrderBox>
 
             <OrderBox>
               <LeftBox> 배송비 </LeftBox>
               <RightBox>
-                {calculateTotalPrice() >= 50000? 0: 3000}원
+                {shippingFee.toLocaleString()}원
               </RightBox>
             </OrderBox>
             
             <PaymentBox>
               <OrderLeftBox>결제 예정 금액</OrderLeftBox>
               <OrderRightBox>
-                {(calculateTotalPrice() + (calculateTotalPrice() >= 50000 ? 0 : 3000)).toLocaleString()}원
+                {totalPrice.toLocaleString()}원
               </OrderRightBox>
             </PaymentBox>
 
-            <SubmitButton onClick={handleOrderAllItems}>전체 상품 주문</SubmitButton>
-            <SubmitButton2 onClick={handleOrderSelectedItems}>선택 상품 주문</SubmitButton2>
+            <SubmitButton onClick={() => startOrder(cart)}>전체 상품 주문</SubmitButton>
+            <SubmitButton2 onClick={() => startOrder(selected)}>선택 상품 주문</SubmitButton2>
           </ListBoxContainer>
         </ListContainer>
       </Container>

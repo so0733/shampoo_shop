@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import styled from 'styled-components';
-import axios from 'axios';
+import api from '../../../api';
 
 import Modal from 'react-bootstrap/Modal';
 import Button from 'react-bootstrap/Button';
@@ -114,7 +114,7 @@ function OrderDetails() {
     useEffect(() => {
         const fetchOrders = async () => {
             try {
-                const response = await axios.get(`http://localhost:3001/api/payment/orders/user/${username}`);
+                const response = await api.get(`/payment/orders/user/${username}`);
                 setOrders(response.data);
             } catch (error) {
                 console.error('Error fetching orders:', error);
@@ -135,10 +135,8 @@ function OrderDetails() {
     };
 
     const handleProductInfoClick = (order) => {
-        if (order.status !== '취소요청') {
-            setSelectedOrder(order);
-            setShowModal(true);
-        }
+        setSelectedOrder(order);
+        setShowModal(true);
     };
 
     const handleCloseModal = () => {
@@ -148,12 +146,12 @@ function OrderDetails() {
 
     const handleCancelOrder = async () => {
         try {
-            await axios.put(`http://localhost:3001/api/payment/orders/${selectedOrder.orderNumber}/cancel`);
+            const { data } = await api.put(`/payment/orders/${selectedOrder.orderNumber}/cancel`);
             
             // 주문 취소 후 상태 업데이트
             setOrders(prevOrders => prevOrders.map(order => {
                 if (order.orderNumber === selectedOrder.orderNumber) {
-                    return { ...order, status: '취소 요청' };
+                    return data;
                 }
                 return order;
             }));
@@ -284,7 +282,7 @@ function OrderDetails() {
                             </ModalContainer>
             
                             <ModalContainer>
-                                {selectedOrder.status !== "배송완료" && (
+                                {selectedOrder.nextStatuses.includes('취소요청') && (
                                     <DeleteButton variant="outline-danger" onClick={handleCancelOrder}>주문 취소</DeleteButton>
                                 )}
                             </ModalContainer>
