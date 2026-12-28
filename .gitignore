@@ -1,4 +1,6 @@
-# Server
-/server/node_modules/
-/server/.env
-
+node_modules/
+.env
+.env.*
+!.env.example
+build/
+coverage/
